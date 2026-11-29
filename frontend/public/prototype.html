@@ -2031,7 +2031,19 @@ function reply(q){
    knowledge base. It must not make up yield numbers. If Claude is not available, the
    rule based reply() above answers instead.                                              */
 const AI={fn:null,off:false,busy:false};
-async function initAI(){try{const C=window.claude;if(C&&C.use){AI.fn=await C.use("sample")}}catch(e){AI.fn=null}}
+/* Inside Claude the page asks Claude directly. On our own site (Vercel) it calls POST /api/advise,
+   which holds the API key on the server and forwards the conversation to the model. */
+async function serverSample(turns,opts){
+  const r=await fetch("/api/advise",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:turns})});
+  let b={}; try{b=await r.json()}catch(e){}
+  if(!r.ok||!b.text){const err=new Error(b.error||"advisor unavailable");err.code=b.code||("http_"+r.status);throw err}
+  if(opts&&opts.onText) opts.onText({text:b.text,delta:b.text});
+  return {text:b.text,truncated:!!b.truncated};
+}
+async function initAI(){
+  try{const C=window.claude;if(C&&C.use){AI.fn=await C.use("sample");if(AI.fn)return}}catch(e){AI.fn=null}
+  if(/^https?:$/.test(location.protocol)) AI.fn=serverSample;
+}
 function estimateFacts(p){
   if(!p) return "The farmer has not chosen an estimate for this chat. Do not give yield numbers for their field; suggest making an estimate if they ask about their own harvest.";
   const f=p.form,e=f.env,r=p.result,B=kg=>bagsOf(p,kg),now=B(r.y),rec=recFertBags(f),half=Math.max(1,Math.round(rec/2));
@@ -2087,7 +2099,7 @@ function aiTurns(c,p){
   while(hist.length&&hist[0].role!=="user") hist.shift();
   return [{role:"user",content:aiRules(p)},...hist];
 }
-const AI_OFF=new Set(["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed"]);
+const AI_OFF=new Set(["not_configured","not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed"]);
 async function aiReply(c,q,p,onText){
   const turns=aiTurns(c,p); turns.push({role:"user",content:q});
   const {text}=await AI.fn(turns,{cache:false,modelTier:"quick",onText:({text})=>onText(text)});

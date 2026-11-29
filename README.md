@@ -18,7 +18,8 @@ agriai/
 **What you see at http://localhost:3000 is `frontend/public/prototype.html`.** It is the latest
 version, with the desktop layout and all features below. Next.js serves it at `/` (see the
 rewrite in `next.config.mjs`). It runs on sample data in the page and does not call the
-backend yet; the advisor uses built-in rules when opened outside claude.ai.
+Python backend. The advisor calls `/api/advise` (Claude through APIMart) and falls back to
+built-in rules if the key is not set.
 
 The React screens in `frontend/app/` are the earlier phone-only version. They are being rebuilt
 from the prototype screen by screen; when a screen is ported, it replaces that part of the prototype.
@@ -40,6 +41,24 @@ progress and actual harvest, and write the knowledge base import script.
 > All numbers are **sample data from a mock model** until the trained IHS5 model and real
 > geospatial lookups are plugged in. Nothing in the frontend needs to change when that happens.
 
+## Deploy the website (Vercel)
+
+The site runs on its own on Vercel: the prototype at `/`, the sample yield model inside the
+page (placeholder until the trained model is ready), and the AI advisor at
+`frontend/app/api/advise/route.ts`, which calls Claude through APIMart. No Python backend is needed.
+
+1. Go to vercel.com, sign in with GitHub, click **Add New → Project** and import this repo.
+2. Set **Root Directory** to `frontend`. Framework is detected as Next.js; keep the defaults.
+3. Under **Environment Variables** add `APIMART_API_KEY` (your APIMart key).
+   Optional: `APIMART_MODEL` (default `claude-haiku-5-5`).
+4. Click **Deploy**. Every push to `main` redeploys automatically.
+
+The API key only lives in Vercel's settings. Never put it in the code or commit `.env.local`.
+If the key is missing or the AI service fails, the advisor falls back to its built-in rule-based answers.
+
+Local development with the advisor: copy `frontend/.env.example` to `frontend/.env.local`,
+fill in the key, then `npm run dev`.
+
 ## Run locally
 
 **Backend** (Python 3.10+)
@@ -57,8 +76,9 @@ cd frontend
 npm install
 npm run dev                    # http://localhost:3000
 ```
-The browser only calls same-origin `/api/*`; `next.config.mjs` proxies it to `BACKEND_URL`
-(default `http://localhost:8000`). Open it on a phone on the same Wi-Fi via your laptop's IP.
+The browser only calls same-origin `/api/*`. `/api/advise` is handled by Next.js itself; if
+`BACKEND_URL` is set (e.g. `http://localhost:8000`), `next.config.mjs` forwards the other `/api/*`
+calls to the Python backend. Open it on a phone on the same Wi-Fi via your laptop's IP.
 
 **Or both with Docker:** `docker compose up --build`
 
