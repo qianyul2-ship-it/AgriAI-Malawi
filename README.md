@@ -6,8 +6,10 @@ Mobile-first **Next.js** frontend + **FastAPI** (Python) backend.
 ```
 agriai/
 ├── frontend/           Next.js 15 (App Router, TypeScript). Pure UI, no model logic.
-│   └── public/prototype.html   The current app (served at / ). Also opens on its own in any browser.
-├── backend/            FastAPI. Features, model, scenarios, advisor.
+│   ├── public/prototype.html   The current app (served at / ). Also opens on its own in any browser.
+│   └── app/api/advise/route.ts The AI advisor's server code (runs on Vercel, holds the API key).
+├── backend/            FastAPI sample API: features, placeholder model, scenarios, advisor.
+│                       Runs locally and in docker-compose. The live demo does not use it yet.
 ├── knowledge/          Knowledge base: spreadsheet + one CSV per tab (see knowledge/README.md)
 ├── docs/openapi.json   API contract (also live at http://localhost:8000/docs)
 └── docker-compose.yml
