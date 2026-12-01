@@ -42,6 +42,46 @@ function limited(ip: string): boolean {
   return recent.length > 10;
 }
 
+// APIMart may answer as one JSON object, or as a stream ("data: {...}" lines) even when we
+// ask for no streaming. Accept both and join the pieces of a streamed answer.
+function parseAnswer(raw: string): { text: string; finish?: string } {
+  const body = raw.trim();
+  if (body.startsWith("{")) {
+    try {
+      const data = JSON.parse(body);
+      const choice = data?.choices?.[0];
+      return { text: contentText(choice?.message?.content), finish: choice?.finish_reason };
+    } catch {
+      /* fall through to the stream format */
+    }
+  }
+  let text = "";
+  let finish: string | undefined;
+  for (const line of body.split("\n")) {
+    const l = line.trim();
+    if (!l.startsWith("data:")) continue;
+    const payload = l.slice(5).trim();
+    if (!payload || payload === "[DONE]") continue;
+    try {
+      const chunk = JSON.parse(payload);
+      const choice = chunk?.choices?.[0];
+      text += contentText(choice?.delta?.content ?? choice?.message?.content);
+      if (choice?.finish_reason) finish = choice.finish_reason;
+    } catch {
+      /* skip a broken line */
+    }
+  }
+  if (!text) console.error("Could not read the AI answer:", body.slice(0, 300));
+  return { text, finish };
+}
+
+// content is usually a string, but some providers send a list of text parts.
+function contentText(c: unknown): string {
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) return c.map((p) => (typeof p === "string" ? p : p?.text ?? "")).join("");
+  return "";
+}
+
 function fail(status: number, code: string, error: string) {
   return Response.json({ code, error }, { status });
 }
@@ -90,6 +130,7 @@ export async function POST(req: Request) {
         model: MODEL,
         max_tokens: MAX_TOKENS,
         temperature: 0.3,
+        stream: false,
         messages: [
           { role: "system", content: `${GUARD}\n\n${rules.content}` },
           ...chat,
@@ -101,13 +142,12 @@ export async function POST(req: Request) {
       console.error("APIMart error", r.status, detail);
       return fail(r.status === 429 ? 429 : 502, r.status === 429 ? "rate_limited" : "upstream_error", "The AI service did not answer.");
     }
-    const data = await r.json();
-    const choice = data?.choices?.[0];
-    const text: string = choice?.message?.content ?? "";
+    const { text, finish } = parseAnswer(await r.text());
     if (!text.trim()) return fail(502, "empty", "The AI service returned an empty answer.");
-    return Response.json({ text, truncated: choice?.finish_reason === "length", model: MODEL });
+    return Response.json({ text, truncated: finish === "length", model: MODEL });
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
+    console.error("AI call failed:", e);
     return fail(504, aborted ? "timeout" : "network", "Could not reach the AI service.");
   } finally {
     clearTimeout(timer);
