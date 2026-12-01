@@ -1932,7 +1932,7 @@ function askAboutNote(id){
 function msgHTML(m){
   if(m.divider) return `<div class="m-div">${ic("target",14)}<span>${m.html}</span></div>`;
   const srcs=[].concat(m.src||[]);
-  const tag=srcs.length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${srcs.includes("model")?`<span class="src model">${ic("check",12)}From your estimate</span>`:""}${srcs.includes("general")?`<span class="src general">${ic("info",12)}General guidance, not from the model</span>`:""}</div>`:"";
+  const tag=srcs.length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${srcs.includes("model")?`<span class="src model">${ic("check",12)}Uses your yield estimate</span>`:srcs.includes("general")?`<span class="src general">${ic("info",12)}General advice, not based on your estimate</span>`:""}</div>`:"";
   const kb=(m.kb||[]).map(kbById).filter(Boolean);
   const kbHTML=kb.length?`<div class="kb-links">${kb.map(k=>`<div class="kb-item"><button aria-expanded="false" onclick="toggleChatFact(this,'${k.id}')">${ic("bulb",15)}<span>${esc(k.title)}</span>${ic("chev",14)}</button><div class="kb-card" hidden></div></div>`).join("")}</div>`:"";
   const sv=m.who==="a"&&m.id?`<div class="m-save">${saveBtn("ans:"+m.id,true)}</div>`:"";
