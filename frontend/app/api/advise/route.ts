@@ -11,6 +11,8 @@
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Vercel stops a function after ~10 s unless told otherwise; the AI can take longer.
+export const maxDuration = 60;
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -21,7 +23,7 @@ const MAX_MESSAGES = 14;
 const MAX_FIRST = 24000; // rules + estimate + knowledge base
 const MAX_OTHER = 4000; // each chat turn
 const MAX_TOKENS = 600;
-const TIMEOUT_MS = 30000;
+const TIMEOUT_MS = 50000;
 
 // Fixed by the server, so the browser cannot turn the advisor into a general chatbot.
 const GUARD =
